@@ -22,6 +22,7 @@ import {
   StandardStatus
 } from '../types/qc';
 import { useAuth } from '../contexts/AuthContext';
+import { readSafeJson } from '../lib/safeFetchJson';
 
 const PRESET_STANDARDS = [
   'TCVN 4453:1995',
@@ -142,10 +143,7 @@ export const StandardsModal: React.FC<StandardsModalProps> = ({
         headers,
         body: JSON.stringify({ action: 'lookup', query: q })
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || data.message || 'Lỗi tra cứu tiêu chuẩn.');
-      }
+      const data = await readSafeJson<any>(res);
       setLookupResult(data.result || null);
       setLookupSources(Array.isArray(data.sources) ? data.sources : []);
       try {
@@ -180,10 +178,7 @@ export const StandardsModal: React.FC<StandardsModalProps> = ({
           customStandards: savedStandards
         })
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || data.message || 'Lỗi rà soát tiêu chuẩn.');
-      }
+      const data = await readSafeJson<any>(res);
       if (data.audit) {
         onAuditComplete(docId, data.audit);
       }
@@ -218,10 +213,7 @@ export const StandardsModal: React.FC<StandardsModalProps> = ({
           customStandards: savedStandards
         })
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || data.message || 'Lỗi cập nhật hồ sơ.');
-      }
+      const data = await readSafeJson<any>(res);
       if (data.text) {
         onApplyDocumentUpdate(auditTargetDoc.id, data.text, data.sources);
         onClose();

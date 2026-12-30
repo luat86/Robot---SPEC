@@ -1,7 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/*.ts": {
+    "api/generate.ts": {
+      "maxDuration": 60
+    },
+    "api/standards.ts": {
+      "maxDuration": 60
+    },
+    "api/bot.ts": {
       "maxDuration": 60
     }
   },
@@ -61,10 +67,6 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
-    },
     {
       "source": "/((?!api/|assets/|sw\\.js|manifest\\.webmanifest|robots\\.txt).*)",
       "destination": "/index.html"

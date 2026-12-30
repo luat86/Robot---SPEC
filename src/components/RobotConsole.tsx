@@ -18,6 +18,7 @@ import {
   SavedStandard,
   StandardStatus,
 } from '../types/qc';
+import { readSafeJson } from '../lib/safeFetchJson';
 
 interface RobotCommandDef {
   name: string;
@@ -490,15 +491,7 @@ export const RobotConsole: React.FC<RobotConsoleProps> = ({
         }),
       });
 
-      const data = await response.json();
-      if (!response.ok) {
-        pushEntry({
-          role: 'bot',
-          ok: false,
-          text: data?.error || `Lỗi máy chủ (${response.status}).`,
-        });
-        return;
-      }
+      const data = await readSafeJson<any>(response);
 
       pushEntry({
         role: 'bot',

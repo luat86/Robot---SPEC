@@ -62,6 +62,7 @@ import {
   saveLocalSessions,
   saveLocalStandards
 } from './lib/qcStorage';
+import { readSafeJson } from './lib/safeFetchJson';
 import {
   DocumentAuditResult,
   GroundingSource,
@@ -807,11 +808,7 @@ function Workspace({
         })
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || data.message || 'Lỗi server');
-      }
+      const data = await readSafeJson<any>(response);
 
       const botText = data.text || 'Lỗi.';
       const botMsg = {
@@ -1574,8 +1571,8 @@ function Workspace({
                   onKeyDown={(e) => e.key === 'Enter' && handleSend()}
                   placeholder={
                     pendingImages.length > 0
-                      ? 'Mô tả thêm (hoặc gửi ngay)...'
-                      : 'Yêu cầu lập checklist...'
+                      ? 'Mô tả thêm...'
+                      : 'Nhập yêu cầu...'
                   }
                   className="flex-1 min-w-0 border-none focus:ring-0 text-base sm:text-sm font-medium px-2 py-2 outline-none bg-transparent text-slate-900 placeholder:text-slate-400"
                 />
