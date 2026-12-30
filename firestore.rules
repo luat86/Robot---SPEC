@@ -1,0 +1,450 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Helpers
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'luatgm@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && (isBootstrappedAdmin()
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function pad2(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+
+    function todayUtc() {
+      return string(request.time.year())
+        + '-' + pad2(request.time.month())
+        + '-' + pad2(request.time.day());
+    }
+
+    function isActiveUser(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.status == 'active';
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints (Synced with firebase-blueprint.json)
+    // ---------------------------------------------------------
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL',
+          'status', 'dailyLimit', 'usedToday', 'lastUsageDate',
+          'totalUsed', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL',
+          'status', 'dailyLimit', 'usedToday', 'lastUsageDate',
+          'totalUsed', 'note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.photoURL is string
+        && data.photoURL.size() <= 500
+        && data.status in ['pending', 'active', 'locked']
+        && data.dailyLimit is int
+        && data.dailyLimit >= 0
+        && data.dailyLimit <= 10000
+        && data.usedToday is int
+        && data.usedToday >= 0
+        && data.usedToday <= 10000
+        && data.lastUsageDate is string
+        && data.lastUsageDate.size() == 10
+        && data.lastUsageDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.totalUsed is int
+        && data.totalUsed >= 0
+        && data.totalUsed <= 1000000
+        && data.note is string
+        && data.note.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'projectName',
+          'projectCategory', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'projectName',
+          'projectCategory', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.projectName is string
+        && data.projectName.size() <= 200
+        && data.projectCategory is string
+        && data.projectCategory.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSourcesList(data) {
+      return !('sources' in data)
+        || (data.sources is list
+          && data.sources.size() <= 20
+          && (data.sources.size() == 0 || data.sources[0] is map));
+    }
+
+    function isValidStandardAudit(data) {
+      return !('standardAudit' in data)
+        || data.standardAudit == null
+        || (data.standardAudit is map
+          && data.standardAudit.keys().hasAll(['overallStatus', 'summary', 'items', 'checkedAt'])
+          && data.standardAudit.keys().hasOnly(['overallStatus', 'summary', 'items', 'checkedAt', 'sources'])
+          && data.standardAudit.overallStatus in ['UP_TO_DATE', 'NEEDS_UPDATE']
+          && data.standardAudit.summary is string
+          && data.standardAudit.summary.size() <= 4000
+          && data.standardAudit.items is list
+          && data.standardAudit.items.size() <= 50
+          && (data.standardAudit.items.size() == 0 || data.standardAudit.items[0] is map)
+          && data.standardAudit.checkedAt is number
+          && isValidSourcesList(data.standardAudit));
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'sessionId', 'role',
+          'content', 'stamp', 'seq', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'sessionId', 'role',
+          'content', 'stamp', 'sources', 'standardAudit',
+          'standardsUpdatedAt', 'seq', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.sessionId)
+        && data.role in ['user', 'model']
+        && data.content is string
+        && data.content.size() <= 100000
+        && data.stamp in ['NONE', 'CHECKED', 'APPROVED']
+        && isValidSourcesList(data)
+        && isValidStandardAudit(data)
+        && (!('standardsUpdatedAt' in data) || data.standardsUpdatedAt is number)
+        && data.seq is int
+        && data.seq >= 0
+        && data.seq <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStandard(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'code', 'name',
+          'status', 'statusLabel', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'code', 'name',
+          'status', 'statusLabel', 'note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.code is string
+        && data.code.size() >= 1
+        && data.code.size() <= 80
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 300
+        && data.status in ['VALID', 'REPLACED', 'AMENDED', 'MISSING', 'UNKNOWN']
+        && data.statusLabel is string
+        && data.statusLabel.size() >= 1
+        && data.statusLabel.size() <= 80
+        && data.note is string
+        && data.note.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Action Helpers for /users/{uid}
+    // ---------------------------------------------------------
+    function isOwnerProfileUpdate() {
+      return incoming().diff(existing()).affectedKeys()
+        .hasOnly(['displayName', 'photoURL', 'updatedAt']);
+    }
+
+    function isOwnerQuotaConsume() {
+      return existing().status == 'active'
+        && existing().dailyLimit > 0
+        && incoming().lastUsageDate == todayUtc()
+        && incoming().totalUsed == existing().totalUsed + 1
+        && incoming().diff(existing()).affectedKeys()
+          .hasOnly(['usedToday', 'lastUsageDate', 'totalUsed', 'updatedAt'])
+        && (
+          (incoming().lastUsageDate == existing().lastUsageDate
+            && incoming().usedToday == existing().usedToday + 1
+            && incoming().usedToday <= existing().dailyLimit)
+          ||
+          (incoming().lastUsageDate > existing().lastUsageDate
+            && incoming().usedToday == 1
+            && incoming().usedToday <= existing().dailyLimit)
+        );
+    }
+
+    function isAdminUserUpdate() {
+      return incoming().diff(existing()).affectedKeys()
+        .hasOnly(['status', 'dailyLimit', 'usedToday', 'lastUsageDate', 'note', 'updatedAt']);
+    }
+
+    // ---------------------------------------------------------
+    // 1. /admins/{uid}
+    // ---------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(uid)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(uid)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+
+      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // 2. /users/{uid} (PII Isolated to Owner & Admin)
+    // ---------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().usedToday == 0
+        && incoming().totalUsed == 0
+        && incoming().lastUsageDate == todayUtc()
+        && incoming().note == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().status == 'active' && incoming().dailyLimit == 500)
+          ||
+          (!isBootstrappedAdmin() && incoming().status == 'pending' && incoming().dailyLimit == 10)
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && isAdminUserUpdate())
+          ||
+          (isOwner(uid) && (isOwnerProfileUpdate() || isOwnerQuotaConsume()))
+        );
+
+      allow delete: if isAdmin() && isValidId(uid);
+
+      // -------------------------------------------------------
+      // 3. /users/{uid}/sessions/{sessionId}
+      // -------------------------------------------------------
+      match /sessions/{sessionId} {
+        allow get: if isSignedIn()
+          && isValidId(uid)
+          && isValidId(sessionId)
+          && (isOwner(uid) || isAdmin());
+
+        allow list: if isSignedIn()
+          && isValidId(uid)
+          && (existing().ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidId(sessionId)
+          && isValidSession(incoming())
+          && incoming().id == sessionId
+          && incoming().ownerId == uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isAdmin() || (isOwner(uid) && isActiveUser(uid)));
+
+        allow update: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidId(sessionId)
+          && isValidSession(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys()
+            .hasOnly(['title', 'projectName', 'projectCategory', 'updatedAt'])
+          && (isAdmin() || (isOwner(uid) && isActiveUser(uid)));
+
+        allow delete: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidId(sessionId)
+          && (isAdmin() || (isOwner(uid) && isActiveUser(uid)));
+
+        // -----------------------------------------------------
+        // 4. /users/{uid}/sessions/{sessionId}/messages/{messageId}
+        // -----------------------------------------------------
+        match /messages/{messageId} {
+          allow get: if isSignedIn()
+            && isValidId(uid)
+            && isValidId(sessionId)
+            && isValidId(messageId)
+            && (isOwner(uid) || isAdmin());
+
+          allow list: if isSignedIn()
+            && isValidId(uid)
+            && isValidId(sessionId)
+            && (existing().ownerId == request.auth.uid || isAdmin());
+
+          allow create: if isVerifiedUser()
+            && isValidId(uid)
+            && isValidId(sessionId)
+            && isValidId(messageId)
+            && isValidMessage(incoming())
+            && incoming().id == messageId
+            && incoming().ownerId == uid
+            && incoming().sessionId == sessionId
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(uid)/sessions/$(sessionId))
+            && (isAdmin() || (isOwner(uid) && isActiveUser(uid)));
+
+          allow update: if isVerifiedUser()
+            && isValidId(uid)
+            && isValidId(sessionId)
+            && isValidId(messageId)
+            && isValidMessage(incoming())
+            && incoming().id == existing().id
+            && incoming().ownerId == existing().ownerId
+            && incoming().sessionId == existing().sessionId
+            && incoming().role == existing().role
+            && incoming().seq == existing().seq
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (isAdmin() || (isOwner(uid) && isActiveUser(uid)))
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['stamp', 'updatedAt'])
+              ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['standardAudit', 'updatedAt'])
+              ||
+              incoming().diff(existing()).affectedKeys()
+                .hasOnly(['content', 'sources', 'standardAudit', 'standardsUpdatedAt', 'updatedAt'])
+            );
+
+          allow delete: if isVerifiedUser()
+            && isValidId(uid)
+            && isValidId(sessionId)
+            && isValidId(messageId)
+            && (isAdmin() || (isOwner(uid) && isActiveUser(uid)));
+        }
+      }
+
+      // -------------------------------------------------------
+      // 5. /users/{uid}/standards/{standardId}
+      // -------------------------------------------------------
+      match /standards/{standardId} {
+        allow get: if isSignedIn()
+          && isValidId(uid)
+          && isValidId(standardId)
+          && (isOwner(uid) || isAdmin());
+
+        allow list: if isSignedIn()
+          && isValidId(uid)
+          && (existing().ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidId(standardId)
+          && isValidStandard(incoming())
+          && incoming().id == standardId
+          && incoming().ownerId == uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (isAdmin() || (isOwner(uid) && isActiveUser(uid)));
+
+        allow update: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidId(standardId)
+          && isValidStandard(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys()
+            .hasOnly(['code', 'name', 'status', 'statusLabel', 'note', 'updatedAt'])
+          && (isAdmin() || (isOwner(uid) && isActiveUser(uid)));
+
+        allow delete: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidId(standardId)
+          && (isAdmin() || (isOwner(uid) && isActiveUser(uid)));
+      }
+    }
+  }
+}

@@ -1,0 +1,322 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator membership document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified email address of the administrator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Customer account profile, approval status, and daily generation quota.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 0,
+          "maxLength": 254,
+          "description": "Account email address (PII)."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional profile avatar URL."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "active", "locked"],
+          "description": "Account access status controlled by admins."
+        },
+        "dailyLimit": {
+          "type": "integer",
+          "description": "Maximum AI generation requests allowed per UTC day (0 to 10000)."
+        },
+        "usedToday": {
+          "type": "integer",
+          "description": "Number of requests consumed on lastUsageDate (0 to 10000)."
+        },
+        "lastUsageDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "UTC date string YYYY-MM-DD of the most recent usage."
+        },
+        "totalUsed": {
+          "type": "integer",
+          "description": "Cumulative total AI requests consumed (0 to 1000000)."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Admin-only note about the customer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "status",
+        "dailyLimit",
+        "usedToday",
+        "lastUsageDate",
+        "totalUsed",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QCSessionDoc": {
+      "title": "QCSessionDoc",
+      "description": "A user's QA/QC checklist session header.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Session document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Session title."
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Project name."
+        },
+        "projectCategory": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Project category."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["id", "ownerId", "title", "projectName", "projectCategory", "createdAt", "updatedAt"]
+    },
+    "QCMessageDoc": {
+      "title": "QCMessageDoc",
+      "description": "Individual prompt or generated A4 QA/QC document inside a session subcollection.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Message document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user UID."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent session document ID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "model"],
+          "description": "Author role of the message."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100000,
+          "description": "Markdown text content of the prompt or A4 checklist."
+        },
+        "stamp": {
+          "type": "string",
+          "enum": ["NONE", "CHECKED", "APPROVED"],
+          "description": "Approval stamp state."
+        },
+        "sources": {
+          "type": "array",
+          "description": "Bounded list (<= 20) of grounding source maps."
+        },
+        "standardAudit": {
+          "type": "object",
+          "description": "Optional TCVN/QCVN audit summary for the document."
+        },
+        "standardsUpdatedAt": {
+          "type": "integer",
+          "description": "Optional epoch ms when standards were last updated."
+        },
+        "seq": {
+          "type": "integer",
+          "description": "Monotonic ordering index within the session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["id", "ownerId", "sessionId", "role", "content", "stamp", "seq", "createdAt", "updatedAt"]
+    },
+    "SavedStandardDoc": {
+      "title": "SavedStandardDoc",
+      "description": "User's saved TCVN/QCVN standard entry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Standard document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user UID."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Standard code (e.g., TCVN 4453:1995)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Standard full title."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["VALID", "REPLACED", "AMENDED", "MISSING", "UNKNOWN"],
+          "description": "Standard validity status."
+        },
+        "statusLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display label in Vietnamese."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Optional summary note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["id", "ownerId", "code", "name", "status", "statusLabel", "note", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin allowlist. Bootstrapped admin email luatgm@gmail.com (email_verified == true) can manage secondary admins."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Customer profiles with PII, approval status (pending/active/locked), and daily usage quota."
+    },
+    "/users/{uid}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/QCSessionDoc" },
+      "description": "QA/QC checklist sessions owned by user {uid}."
+    },
+    "/users/{uid}/sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/QCMessageDoc" },
+      "description": "Messages and generated A4 checklists stored in a scalable subcollection."
+    },
+    "/users/{uid}/standards/{standardId}": {
+      "schema": { "$ref": "#/entities/SavedStandardDoc" },
+      "description": "Saved TCVN/QCVN standards scoped to user {uid}."
+    }
+  }
+}
