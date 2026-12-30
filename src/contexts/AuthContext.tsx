@@ -5,6 +5,7 @@ import {
   onAuthStateChanged,
   reload,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut as firebaseSignOut,
@@ -58,6 +59,7 @@ interface AuthContextValue {
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string, displayName: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
   refreshUserVerification: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -230,6 +232,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await loadOrCreateProfile(cred.user);
   };
 
+  const resetPassword = async (email: string) => {
+    await sendPasswordResetEmail(auth, email.trim());
+  };
+
   const resendVerificationEmail = async () => {
     if (!auth.currentUser) return;
     await sendEmailVerification(auth.currentUser);
@@ -353,6 +359,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,
+        resetPassword,
         resendVerificationEmail,
         refreshUserVerification,
         refreshProfile,

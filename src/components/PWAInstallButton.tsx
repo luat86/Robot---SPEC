@@ -6,11 +6,13 @@ import { CopyLinkPlatformGroup } from './CopyLinkButton';
 interface PWAInstallButtonProps {
   compact?: boolean;
   fullWidth?: boolean;
+  variant?: 'solid' | 'outline';
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   compact = false,
   fullWidth = false,
+  variant = 'solid',
 }) => {
   const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
@@ -30,9 +32,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   if (isInstalled) return null;
 
   const baseClass = fullWidth
-    ? 'w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-slate-900 text-white px-4 py-2.5 text-xs font-semibold hover:bg-slate-800 active:scale-[0.98] transition'
+    ? variant === 'outline'
+      ? 'w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-slate-800 px-4 py-2 text-xs font-semibold hover:bg-slate-50 active:scale-[0.98] transition'
+      : 'w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-slate-900 text-white px-4 py-2.5 text-xs font-semibold hover:bg-slate-800 active:scale-[0.98] transition'
     : compact
     ? 'min-h-[36px] min-w-[36px] flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 active:scale-[0.98] transition whitespace-nowrap shrink-0'
+    : variant === 'outline'
+    ? 'min-h-[36px] flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 active:scale-[0.98] transition whitespace-nowrap shrink-0'
     : 'min-h-[36px] flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 active:scale-[0.98] transition whitespace-nowrap shrink-0';
 
   const handleClick = async () => {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Loader2, Mail, Lock, User as UserIcon, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Loader2, Mail, Lock, User as UserIcon, ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { CopyLinkButton } from './CopyLinkButton';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -33,16 +33,19 @@ function mapFirebaseAuthError(err: any): string {
 }
 
 export const AuthScreen: React.FC = () => {
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword } = useAuth();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const handleGoogleLogin = async () => {
     setError(null);
+    setNotice(null);
     setLoading(true);
     try {
       await signInWithGoogle();
@@ -57,6 +60,7 @@ export const AuthScreen: React.FC = () => {
     e.preventDefault();
     if (!email.trim() || !password) return;
     setError(null);
+    setNotice(null);
     setLoading(true);
     try {
       if (mode === 'login') {
@@ -68,6 +72,26 @@ export const AuthScreen: React.FC = () => {
       setError(mapFirebaseAuthError(err));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setNotice(null);
+      setError('Vui lòng nhập email công việc phía trên trước khi bấm "Quên mật khẩu?".');
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setResetLoading(true);
+    try {
+      await resetPassword(trimmed);
+      setNotice('Đã gửi liên kết đặt lại mật khẩu tới email của bạn. Vui lòng kiểm tra hộp thư (kể cả mục Spam).');
+    } catch (err) {
+      setError(mapFirebaseAuthError(err));
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -93,6 +117,13 @@ export const AuthScreen: React.FC = () => {
           <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 leading-snug">
             <AlertCircle size={15} className="shrink-0 mt-0.5" />
             <span>{error}</span>
+          </div>
+        )}
+
+        {notice && (
+          <div className="flex items-start gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 leading-snug">
+            <CheckCircle2 size={15} className="shrink-0 mt-0.5 text-emerald-600" />
+            <span>{notice}</span>
           </div>
         )}
 
@@ -142,9 +173,10 @@ export const AuthScreen: React.FC = () => {
             onClick={() => {
               setMode('login');
               setError(null);
+              setNotice(null);
             }}
             className={`min-h-[36px] rounded-lg text-xs font-semibold transition ${
-              mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+              mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
             Đăng nhập
@@ -154,9 +186,10 @@ export const AuthScreen: React.FC = () => {
             onClick={() => {
               setMode('signup');
               setError(null);
+              setNotice(null);
             }}
             className={`min-h-[36px] rounded-lg text-xs font-semibold transition ${
-              mode === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+              mode === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
             }`}
           >
             Đăng ký
@@ -189,29 +222,44 @@ export const AuthScreen: React.FC = () => {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Địa chỉ email"
+              placeholder="Email công việc"
               maxLength={254}
-              className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-slate-300 text-base sm:text-sm focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-200"
+              className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-slate-200 text-base sm:text-sm focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-100"
             />
           </div>
 
-          <div className="relative">
-            <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="password"
-              required
-              minLength={6}
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Mật khẩu (tối thiểu 6 ký tự)"
-              className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-slate-300 text-base sm:text-sm focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-200"
-            />
+          <div>
+            <div className="relative">
+              <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="password"
+                required
+                minLength={mode === 'login' ? undefined : 6}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === 'login' ? 'Nhập mật khẩu' : 'Mật khẩu (tối thiểu 6 ký tự)'}
+                className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-slate-200 text-base sm:text-sm focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-100"
+              />
+            </div>
+
+            {mode === 'login' && (
+              <div className="mt-1.5 text-right">
+                <button
+                  type="button"
+                  onClick={() => void handleForgotPassword()}
+                  disabled={loading || resetLoading}
+                  className="text-xs font-medium text-slate-600 hover:text-slate-900 underline-offset-2 hover:underline disabled:opacity-50"
+                >
+                  {resetLoading ? 'Đang gửi...' : 'Quên mật khẩu?'}
+                </button>
+              </div>
+            )}
           </div>
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || resetLoading}
             className="w-full min-h-[46px] rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 active:scale-[0.99] transition flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {loading && <Loader2 size={16} className="animate-spin" />}
@@ -219,20 +267,24 @@ export const AuthScreen: React.FC = () => {
           </button>
         </form>
 
-        <div className="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-snug">
-          <ShieldCheck size={14} className="text-emerald-600 shrink-0 mt-0.5" />
-          <span>
-            Tài khoản mới cần được quản trị viên duyệt và cấp hạn mức trước khi sử dụng.
-          </span>
-        </div>
+        {mode === 'signup' && (
+          <div className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 leading-snug">
+            <ShieldCheck size={15} className="text-emerald-600 shrink-0 mt-0.5" />
+            <span>
+              Tài khoản mới cần được quản trị viên duyệt và cấp hạn mức trước khi sử dụng.
+            </span>
+          </div>
+        )}
 
-        {/* Share & Install helpers remain available on login */}
-        <div className="pt-3 border-t border-slate-100 space-y-2">
-          <PWAInstallButton fullWidth />
-          <p className="text-[11px] font-semibold text-slate-500 text-center">
-            Sao chép đường link mở trên:
-          </p>
-          <CopyLinkButton variant="full" />
+        {/* Secondary outline install CTA + clearly separated copy-link section */}
+        <div className="pt-4 border-t border-slate-100 space-y-4">
+          <PWAInstallButton fullWidth variant="outline" />
+          <div className="pt-4 border-t border-slate-100">
+            <p className="text-[11px] font-medium text-slate-500 text-center mb-2.5">
+              Sao chép đường link mở trên:
+            </p>
+            <CopyLinkButton variant="full" />
+          </div>
         </div>
       </div>
     </div>
