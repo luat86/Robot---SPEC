@@ -2,13 +2,13 @@ export type AppMode = 'saas' | 'standalone';
 
 /**
  * Dual-deployment mode controlled at build time via VITE_APP_MODE:
- * - "saas" (default): Central shared link with Firebase Auth, Admin approval, Firestore sync & daily quota.
- * - "standalone": Self-contained single-company build (bán đứt) with no login, local storage & JSON backup.
+ * - "standalone" (mặc định): Mở dùng ngay không cần đăng nhập, lưu cục bộ & sao lưu JSON.
+ * - "saas": Bật Firebase Auth, Admin duyệt, Firestore sync & giới hạn lượt.
  *
- * Pair VITE_APP_MODE=standalone with server env APP_MODE=standalone.
+ * Pair VITE_APP_MODE with server env APP_MODE.
  */
 export const APP_MODE: AppMode =
-  import.meta.env.VITE_APP_MODE === 'standalone' ? 'standalone' : 'saas';
+  import.meta.env.VITE_APP_MODE === 'saas' ? 'saas' : 'standalone';
 
 export const IS_STANDALONE = APP_MODE === 'standalone';
 export const IS_SAAS = !IS_STANDALONE;

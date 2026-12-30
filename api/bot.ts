@@ -316,7 +316,7 @@ export default async function handler(req: any, res: any) {
       ok: true,
       name: "AI - SPEC Robot",
       version: "1.0.0",
-      mode: process.env.APP_MODE === "standalone" ? "standalone" : "saas",
+      mode: process.env.APP_MODE === "saas" ? "saas" : "standalone",
       webhookEnabled: Boolean((process.env.BOT_WEBHOOK_SECRET || "").trim()),
       commands: SERVER_COMMANDS,
     });
@@ -389,7 +389,7 @@ export default async function handler(req: any, res: any) {
     }
 
     if (cmd === "/status") {
-      const appMode = process.env.APP_MODE === "standalone" ? "standalone" : "saas";
+      const appMode = process.env.APP_MODE === "saas" ? "saas" : "standalone";
       const hasGeminiKey = Boolean((process.env.GEMINI_API_KEY || "").trim());
       const hasWebhook = Boolean((process.env.BOT_WEBHOOK_SECRET || "").trim());
       return res.status(200).json({

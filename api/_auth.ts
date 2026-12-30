@@ -47,8 +47,9 @@ export async function verifyRequestUser(
   req: any,
   res: any
 ): Promise<VerifiedRequestUser | null> {
-  // Fail-closed: only bypass Firebase ID token check when APP_MODE is explicitly "standalone"
-  if (process.env.APP_MODE === 'standalone') {
+  // Default to no-login standalone mode (rate-limited per IP).
+  // Require Firebase ID token verification when APP_MODE is explicitly set to "saas".
+  if (process.env.APP_MODE !== 'saas') {
     if (!checkStandaloneRateLimit(req)) {
       res.status(429).json({
         error: 'Quá nhiều yêu cầu trong 1 phút. Vui lòng chờ ít giây rồi thử lại.',
